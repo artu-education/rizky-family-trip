@@ -1,8 +1,6 @@
 // Naikkan angka versi setiap kali ada file yang diubah.
-const CACHE = "rft-v1";
-const SHELL = ["./", "index.html", "styles.css", "app.js", "art.js", "config.js", "manifest.webmanifest",
-  "poppins-400.woff", "poppins-500.woff", "poppins-700.woff",
-  "logo.svg", "icon-192.png", "icon-512.png", "maskable-512.png"];
+const CACHE = "rft-v2";
+const SHELL = ["./", "index.html", "styles.css", "app.js", "art.js", "config.js", "manifest.webmanifest", "nunito-500.woff", "nunito-800.woff", "fredoka-600.woff", "logo.svg", "icon-192.png", "icon-512.png", "maskable-512.png", "bowl.png", "beach.png", "mosque.png", "bags.png", "hotel.png", "pin.png", "gem.png", "park.png", "sparkles.png", "blossom.png", "luggage.png", "car.png", "sun.png", "cloud.png", "heart.png", "map.png", "canoe.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

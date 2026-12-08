@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="120" fill="#B2D3C2"/>
-<path d="M256 450C256 450 110 316 110 206a146 146 0 0 1 292 0c0 110-146 244-146 244z" fill="#FFF6EE" stroke="#5C3A32" stroke-width="16" stroke-linejoin="round"/>
-<circle cx="256" cy="176" r="46" fill="#E89B62"/>
-<path d="M146 214q54 22 110 22t110-22q-18 62-74 62h-72q-56 0-74-62z" fill="#5C3A32"/>
-<path d="M172 308q21-17 42 0t42 0 42 0 42 0" fill="none" stroke="#5DB5AC" stroke-width="16" stroke-linecap="round"/>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC2D1"/><stop offset="1" stop-color="#CDBBFA"/></linearGradient></defs>
+<rect width="512" height="512" rx="136" fill="url(#g)"/>
+<path d="M256 436C230 436 112 316 112 220a144 144 0 0 1 288 0c0 96-118 216-144 216z" fill="#fff"/>
+<circle cx="256" cy="184" r="42" fill="#FFCB7D"/>
+<path d="M158 232q98 38 196 0c-6 44-40 70-78 70h-40c-38 0-72-26-78-70z" fill="#FF8FAB"/>
+<path d="M190 336q22-18 44 0t44 0 44 0" fill="none" stroke="#8FD6C4" stroke-width="22" stroke-linecap="round"/>
 </svg>

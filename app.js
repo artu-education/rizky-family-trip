@@ -29,6 +29,8 @@
     return el;
   }
 
+  const pic = (src, cls) => h("img", { src, className: cls || "", alt: "", draggable: false });
+
   let toastTimer;
   function toast(msg) {
     const t = document.getElementById("toast");
@@ -89,7 +91,9 @@
     const btn = document.getElementById("refresh");
     if (btn) btn.classList.add("spin");
     try {
-      setPlaces(await call("list"));
+      const list = await call("list");
+      if (!state.code) return;
+      setPlaces(list);
       renderBody();
       if (loud) toast("Daftar sudah terbaru");
     } catch (e) {
@@ -101,12 +105,17 @@
   /* ---------- Sambutan dan masuk ---------- */
   function welcome(error) {
     closeSheet(true);
-    const bottom = h("div", { className: "bottom" }, h("div", { art: ART.squiggleB }),
-      h("button", { className: "btn", onclick: () => login() }, "Ayo mulai"));
+    const scene = h("div", { className: "scene", "aria-hidden": "true" },
+      h("span", { className: "blob" }), pic("sun.png", "s-sun"), pic("cloud.png", "s-cloud1"), pic("cloud.png", "s-cloud2"),
+      pic("mosque.png", "s-mosque"), pic("park.png", "s-park"), h("span", { className: "pond" }), pic("canoe.png", "s-boat"),
+      pic("blossom.png", "s-flower"), pic("luggage.png", "s-bag"), pic("sparkles.png", "s-spark"));
     app.replaceChildren(h("section", { className: "welcome" },
-      h("div", { className: "top" }, h("img", { className: "logo", src: "logo.svg", alt: "Logo Rizky Family Trip" }),
-        h("h1", {}, "Halo!"), h("p", {}, "Rizky Family Trip mau jalan ke Banjarmasin, Banjarbaru, dan Martapura."), h("div", { art: ART.squiggleA })),
-      h("div", { className: "frame", art: ART.river }), bottom));
+      h("div", { className: "brand" }, pic("logo.svg", "logo"), h("span", {}, "Rizky Family Trip")),
+      scene,
+      h("div", { className: "intro" },
+        h("h1", {}, "Yuk, liburan bareng!"),
+        h("p", {}, "Bagikan tempat seru di Banjarmasin, Banjarbaru, dan Martapura."),
+        h("button", { className: "btn primary wide", onclick: () => login() }, "Ayo mulai"))));
     if (error) login(error);
   }
 
@@ -114,7 +123,7 @@
     const name = h("input", { id: "n", maxLength: 24, autocomplete: "given-name", value: state.name, placeholder: "Contoh: Adik" });
     const code = h("input", { id: "k", maxLength: 40, autocomplete: "off", autocapitalize: "characters", spellcheck: false, placeholder: DEMO ? "Bebas, ini mode contoh" : "Minta ke Rizky" });
     const err = h("p", { className: "err", role: "alert" }, error);
-    const btn = h("button", { className: "btn sage wide", type: "submit" }, "Masuk");
+    const btn = h("button", { className: "btn primary wide", type: "submit" }, "Masuk");
     const form = h("form", { className: "form", novalidate: "", onsubmit: async (ev) => {
       ev.preventDefault();
       if (!name.value.trim() || !code.value.trim()) { err.textContent = "Isi nama dan kode keluarga dulu."; return; }
@@ -135,22 +144,34 @@
     welcome(msg);
   }
 
+  function askLogout() {
+    openSheet("Keluar dari aplikasi?",
+      h("p", { className: "note" }, "Daftar tempat tetap tersimpan. Untuk masuk lagi, siapkan kode keluarga."),
+      h("div", { className: "actions" },
+        h("button", { className: "btn primary wide", onclick: () => { state.region = ""; state.cat = ""; state.q = ""; state.tab = "home"; logout(); } }, "Ya, keluar"),
+        h("button", { className: "btn wide", onclick: () => closeSheet() }, "Batal")));
+  }
+
   /* ---------- Beranda ---------- */
   function home() {
     const search = h("input", { type: "search", placeholder: "Cari tempat", "aria-label": "Cari tempat", value: state.q, oninput: (e) => { state.q = e.target.value; renderBody(); } });
     app.replaceChildren(h("section", { className: "home" },
       h("div", { className: "head" },
-        h("img", { className: "avatar", src: "logo.svg", alt: "" }),
-        h("div", { className: "hi" }, h("span", {}, "Rizky Family Trip"), h("strong", {}, "Halo, " + state.name + "!")),
-        h("button", { className: "iconbtn", id: "refresh", "aria-label": "Muat ulang daftar", art: ART.icons.refresh, onclick: () => refresh(true) })),
+        pic("logo.svg", "avatar"),
+        h("div", { className: "hi" }, h("span", {}, "Rizky Family Trip"), h("strong", {}, "Hai, " + state.name + "!")),
+        h("button", { className: "iconbtn", id: "refresh", "aria-label": "Muat ulang daftar", art: ART.icons.refresh, onclick: () => refresh(true) }),
+        h("button", { className: "iconbtn out", "aria-label": "Keluar", art: ART.icons.logout, onclick: askLogout })),
+      h("div", { className: "banner" },
+        h("div", {}, h("b", {}, "Liburan ke Kalsel"), h("p", { id: "count" })),
+        pic("luggage.png", "b-bag"), pic("car.png", "b-car"), pic("sparkles.png", "b-spark")),
       h("div", { className: "search" }, search, h("span", { art: ART.icons.search })),
-      DEMO && h("p", { className: "demo" }, "Mode contoh: data masih tersimpan di HP ini saja, belum tersambung ke Google Sheets."),
+      DEMO && h("p", { className: "demo" }, "Mode contoh: data masih tersimpan di HP ini saja."),
       h("div", { id: "body" })), nav());
     renderBody();
   }
 
   function nav() {
-    const item = (key, label, ico, fn) => h("button", { "data-tab": key, "aria-current": state.tab === key ? "page" : "false", onclick: fn }, h("span", { art: ico }), label);
+    const item = (key, label, ico, fn) => h("button", { className: "n-" + key, "data-tab": key, "aria-current": state.tab === key ? "page" : "false", onclick: fn }, h("span", { art: ico }), label);
     const go = (tab) => () => { state.tab = tab; document.querySelectorAll(".nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false")); renderBody(); scrollTo({ top: 0, behavior: "smooth" }); };
     return h("nav", { className: "nav" },
       item("home", "Beranda", ART.icons.home, go("home")),
@@ -166,29 +187,32 @@
     const q = state.q.trim().toLowerCase();
     const list = state.places.filter((p) => (!plan || p.picked) && (!state.region || p.region === state.region) && (!state.cat || p.cat === state.cat) &&
       (!q || [p.name, p.note, p.by, p.region, p.cat].join(" ").toLowerCase().includes(q)));
+    const picked = state.places.filter((p) => p.picked).length;
+    document.getElementById("count").textContent = state.places.length ? `${state.places.length} tempat terkumpul, ${picked} masuk rencana` : "Ayo kumpulkan tempat serunya";
     const scrolls = [...body.querySelectorAll(".regions,.chips")].map((e) => e.scrollLeft);
 
     const regions = h("div", { className: "regions" }, REGIONS.map((r) => {
       const n = state.places.filter((p) => p.region === r).length;
-      return h("button", { className: "region", "aria-pressed": String(state.region === r), onclick: () => { state.region = state.region === r ? "" : r; renderBody(); } },
-        h("span", { art: ART.regions[r] }), h("b", {}, r), h("small", {}, n ? n + " tempat" : "Belum ada"));
+      return h("button", { className: "region " + (ART.tones[r] || "butter"), "aria-pressed": String(state.region === r), onclick: () => { state.region = state.region === r ? "" : r; renderBody(); } },
+        pic(ART.regions[r]), h("b", {}, r), h("small", {}, n ? n + " tempat" : "Belum ada"));
     }));
     const chips = h("div", { className: "chips" }, ["", ...CATS].map((c) =>
-      h("button", { className: "chip", "aria-pressed": String(state.cat === c), onclick: () => { state.cat = c; renderBody(); } }, c && h("span", { art: ART.icons[c] }), c || "Semua")));
+      h("button", { className: "chip", "aria-pressed": String(state.cat === c), onclick: () => { state.cat = c; renderBody(); } }, pic(c ? ART.cats[c] : "sparkles.png"), c || "Semua")));
 
     const cards = h("div", { className: "list" }, list.map((p, i) => {
       const card = h("button", { className: "card", onclick: () => detail(p.id) },
-        h("span", { className: "art", art: ART.cats[p.cat] || ART.cats.Lainnya }),
-        p.picked && h("span", { className: "heart", title: "Masuk rencana", art: `<svg viewBox="0 0 24 24"><path d="${ART.heartShape}"/></svg>` }),
-        h("h3", {}, p.name), h("small", {}, p.region), h("small", {}, "dari " + p.by));
+        h("span", { className: "thumb " + (ART.tones[p.cat] || "butter") }, pic(ART.cats[p.cat] || "pin.png")),
+        h("span", { className: "info" }, h("h3", {}, p.name),
+          h("span", { className: "tags" }, h("small", { className: "tag " + (ART.tones[p.region] || "butter") }, p.region), h("small", {}, "dari " + p.by))),
+        p.picked && h("span", { className: "fav", title: "Masuk rencana", art: `<svg viewBox="0 0 24 24"><path d="${ART.heartShape}"/></svg>` }));
       card.style.animationDelay = Math.min(i, 8) * 60 + "ms";
       return card;
     }));
     if (!list.length) {
       const filtered = q || state.region || state.cat;
-      cards.append(h("div", { className: "empty" }, h("span", { art: ART.regions.Lainnya }),
+      cards.append(h("div", { className: "empty" }, pic(plan ? "heart.png" : "map.png"),
         h("p", {}, filtered ? "Belum ada tempat yang cocok dengan pilihan ini." : plan ? "Rencana masih kosong. Buka sebuah tempat lalu pilih Masukkan ke rencana." : "Belum ada rekomendasi. Jadilah yang pertama."),
-        !plan && h("button", { className: "btn sage small", onclick: () => addForm() }, "Tambah tempat")));
+        !plan && h("button", { className: "btn primary small", onclick: () => addForm() }, "Tambah tempat")));
     }
     body.replaceChildren(h("h2", {}, "Mau ke mana?"), regions, h("h2", {}, "Cari apa?"), chips,
       h("h2", {}, plan ? "Masuk rencana" : "Rekomendasi"), cards);
@@ -218,7 +242,7 @@
       const wrap = h("div", { className: "picks" });
       options.forEach((o) => wrap.append(h("button", { type: "button", className: "chip", "aria-pressed": String(pick[key] === o), onclick: (e) => {
         pick[key] = o; wrap.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === e.currentTarget)));
-      } }, key === "cat" && h("span", { art: ART.icons[o] }), o)));
+      } }, key === "cat" && pic(ART.cats[o]), o)));
       return wrap;
     };
     const name = h("input", { maxLength: 80, placeholder: "Nama tempatnya" });
@@ -226,7 +250,7 @@
     const tiktok = h("input", { maxLength: 600, inputMode: "url", placeholder: "Tempel link di sini" });
     const note = h("textarea", { maxLength: 400, placeholder: "Menu enak, jam buka, kisaran harga..." });
     const err = h("p", { className: "err", role: "alert" });
-    const btn = h("button", { className: "btn sage wide", type: "submit" }, "Simpan tempat");
+    const btn = h("button", { className: "btn primary wide", type: "submit" }, "Simpan tempat");
     const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
     openSheet("Tambah tempat", h("form", { className: "form", novalidate: "", onsubmit: async (ev) => {
@@ -274,14 +298,14 @@
     const search = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.name + " " + (p.region === "Lainnya" ? "Kalimantan Selatan" : p.region));
     const link = (href, cls, text) => h("a", { className: cls, href, target: "_blank", rel: "noopener noreferrer" }, text);
     openSheet(p.name,
-      h("div", { className: "hero" }, h("div", { art: ART.cats[p.cat] || ART.cats.Lainnya })),
+      h("div", { className: "hero " + (ART.tones[p.cat] || "butter") }, pic(ART.cats[p.cat] || "pin.png"), pic("sparkles.png", "h-spark")),
       h("p", { className: "meta" }, `${p.cat} di ${p.region}, rekomendasi dari ${p.by}`),
       p.note && h("p", { className: "note" }, p.note),
       tt && tiktokBox(tt),
       h("div", { className: "actions" },
-        link(maps || search, "btn wide", maps ? "Buka di Google Maps" : "Cari di Google Maps"),
+        link(maps || search, "btn sky wide", maps ? "Buka di Google Maps" : "Cari di Google Maps"),
         tt && link(tt, "btn wide", "Buka di TikTok"),
-        h("button", { className: "btn sage wide", onclick: (e) => change(e.currentTarget, "pick", { id: p.id, picked: !p.picked }, () => { detail(p.id); if (!p.picked) { hearts(); toast("Masuk rencana"); } }) },
+        h("button", { className: "btn primary wide", onclick: (e) => change(e.currentTarget, "pick", { id: p.id, picked: !p.picked }, () => { detail(p.id); if (!p.picked) { hearts(); toast("Masuk rencana"); } }) },
           p.picked ? "Keluarkan dari rencana" : "Masukkan ke rencana")),
       h("button", { className: "danger", onclick: (e) => {
         const b = e.currentTarget;
