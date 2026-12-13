@@ -13,7 +13,7 @@
     del(k) { try { localStorage.removeItem("rft." + k); } catch { /* abaikan */ } }
   };
 
-  const state = { name: store.get("name", ""), code: store.get("code", ""), places: store.get("cache", []), region: "", cat: "", q: "", tab: "home" };
+  const state = { name: store.get("name", ""), code: String(window.RFT_KEY || "x"), loading: false, places: store.get("cache", []), region: "", cat: "", q: "", tab: "home" };
 
   // Pembuat elemen. Teks dari pengguna selalu lewat textContent, tidak pernah lewat innerHTML.
   function h(tag, props = {}, ...kids) {
@@ -91,19 +91,19 @@
     const btn = document.getElementById("refresh");
     if (btn) btn.classList.add("spin");
     try {
+      state.loading = true;
       const list = await call("list");
-      if (!state.code) return;
+      if (!state.name) return;
       setPlaces(list);
       renderBody();
       if (loud) toast("Daftar sudah terbaru");
     } catch (e) {
-      if (e.auth) return logout(e.message);
-      if (loud) toast(e.message);
-    } finally { if (btn) btn.classList.remove("spin"); }
+      if (loud || e.auth) toast(e.auth ? "Kunci aplikasi tidak cocok. Hubungi Rizky." : e.message);
+    } finally { state.loading = false; if (btn) btn.classList.remove("spin"); }
   }
 
-  /* ---------- Sambutan dan masuk ---------- */
-  function welcome(error) {
+  /* ---------- Sambutan, nama, keluar ---------- */
+  function welcome() {
     closeSheet(true);
     const scene = h("div", { className: "scene", "aria-hidden": "true" },
       h("span", { className: "blob" }), pic("sun.png", "s-sun"), pic("cloud.png", "s-cloud1"), pic("cloud.png", "s-cloud2"),
@@ -115,55 +115,51 @@
       h("div", { className: "intro" },
         h("h1", {}, "Yuk, liburan bareng!"),
         h("p", {}, "Bagikan tempat seru di Banjarmasin, Banjarbaru, dan Martapura."),
-        h("button", { className: "btn primary wide", onclick: () => login() }, "Ayo mulai"))));
-    if (error) login(error);
+        h("button", { className: "btn primary wide", onclick: askName }, "Ayo mulai"))));
   }
 
-  function login(error = "") {
+  function askName() {
     const name = h("input", { id: "n", maxLength: 24, autocomplete: "given-name", value: state.name, placeholder: "Contoh: Adik" });
-    const code = h("input", { id: "k", maxLength: 40, autocomplete: "off", autocapitalize: "characters", spellcheck: false, placeholder: DEMO ? "Bebas, ini mode contoh" : "Minta ke Rizky" });
-    const err = h("p", { className: "err", role: "alert" }, error);
-    const btn = h("button", { className: "btn primary wide", type: "submit" }, "Masuk");
-    const form = h("form", { className: "form", novalidate: "", onsubmit: async (ev) => {
-      ev.preventDefault();
-      if (!name.value.trim() || !code.value.trim()) { err.textContent = "Isi nama dan kode keluarga dulu."; return; }
-      state.name = name.value.trim(); state.code = code.value.trim().toUpperCase();
-      btn.disabled = true; btn.textContent = "Membuka..."; err.textContent = "";
-      try {
-        setPlaces(await call("list"));
-        store.set("name", state.name); store.set("code", state.code);
-        closeSheet(true); home();
-      } catch (e) { state.code = ""; err.textContent = e.message; btn.disabled = false; btn.textContent = "Masuk"; }
-    } },
-      h("label", {}, "Nama panggilan", name), h("label", {}, "Kode keluarga", code), err, btn);
-    openSheet("Kenalan dulu", form);
+    const err = h("p", { className: "err", role: "alert" });
+    const enter = () => {
+      const v = name.value.trim();
+      if (!v) { err.textContent = "Isi nama panggilannya dulu ya."; return; }
+      state.name = v; store.set("name", v); closeSheet(true); state.tab = "home"; home(); refresh(false);
+    };
+    openSheet("Kenalan dulu, yuk", h("form", { className: "form", novalidate: "", onsubmit: (e) => { e.preventDefault(); enter(); } },
+      h("p", { className: "lead" }, "Nama ini muncul di tempat yang kamu rekomendasikan."),
+      h("label", {}, "Nama panggilan", name), err,
+      h("button", { className: "btn primary wide", type: "submit" }, "Masuk")));
   }
 
-  function logout(msg) {
-    state.code = ""; state.places = []; store.del("code"); store.del("cache");
-    welcome(msg);
+  function logout() {
+    state.name = ""; state.places = []; store.del("name"); store.del("cache");
+    state.region = ""; state.cat = ""; state.q = ""; state.tab = "home";
+    welcome();
   }
 
   function askLogout() {
     openSheet("Keluar dari aplikasi?",
-      h("p", { className: "note" }, "Daftar tempat tetap tersimpan. Untuk masuk lagi, siapkan kode keluarga."),
+      h("p", { className: "lead" }, "Daftar tempat tetap aman. Kamu tinggal isi nama lagi untuk masuk."),
       h("div", { className: "actions" },
-        h("button", { className: "btn primary wide", onclick: () => { state.region = ""; state.cat = ""; state.q = ""; state.tab = "home"; logout(); } }, "Ya, keluar"),
+        h("button", { className: "btn primary wide", onclick: () => logout() }, "Ya, keluar"),
         h("button", { className: "btn wide", onclick: () => closeSheet() }, "Batal")));
   }
 
   /* ---------- Beranda ---------- */
   function home() {
-    const search = h("input", { type: "search", placeholder: "Cari tempat", "aria-label": "Cari tempat", value: state.q, oninput: (e) => { state.q = e.target.value; renderBody(); } });
-    app.replaceChildren(h("section", { className: "home" },
+    const search = h("input", { type: "search", placeholder: "Cari tempat atau nama", "aria-label": "Cari tempat", value: state.q, oninput: (e) => { state.q = e.target.value; renderBody(); } });
+    const hour = new Date().getHours();
+    const greet = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 18 ? "Selamat sore" : "Selamat malam";
+    app.replaceChildren(h("div", { className: "bg", "aria-hidden": "true" }), h("section", { className: "home" },
       h("div", { className: "head" },
         pic("logo.svg", "avatar"),
-        h("div", { className: "hi" }, h("span", {}, "Rizky Family Trip"), h("strong", {}, "Hai, " + state.name + "!")),
-        h("button", { className: "iconbtn", id: "refresh", "aria-label": "Muat ulang daftar", art: ART.icons.refresh, onclick: () => refresh(true) }),
-        h("button", { className: "iconbtn out", "aria-label": "Keluar", art: ART.icons.logout, onclick: askLogout })),
-      h("div", { className: "banner" },
-        h("div", {}, h("b", {}, "Liburan ke Kalsel"), h("p", { id: "count" })),
-        pic("luggage.png", "b-bag"), pic("car.png", "b-car"), pic("sparkles.png", "b-spark")),
+        h("div", { className: "hi" }, h("span", {}, greet), h("strong", {}, state.name)),
+        h("button", { className: "iconbtn", id: "refresh", "aria-label": "Muat ulang daftar", art: ART.icons.refresh, onclick: () => refresh(true) })),
+      h("div", { className: "hero-card" },
+        h("div", { className: "hero-text" }, h("small", {}, "Rencana liburan"), h("b", {}, "Kalimantan Selatan"),
+          h("div", { className: "stats", id: "stats" })),
+        pic("luggage.png", "b-bag"), pic("canoe.png", "b-boat"), pic("sun.png", "b-sun"), pic("sparkles.png", "b-spark")),
       h("div", { className: "search" }, search, h("span", { art: ART.icons.search })),
       DEMO && h("p", { className: "demo" }, "Mode contoh: data masih tersimpan di HP ini saja."),
       h("div", { id: "body" })), nav());
@@ -171,13 +167,14 @@
   }
 
   function nav() {
-    const item = (key, label, ico, fn) => h("button", { className: "n-" + key, "data-tab": key, "aria-current": state.tab === key ? "page" : "false", onclick: fn }, h("span", { art: ico }), label);
-    const go = (tab) => () => { state.tab = tab; document.querySelectorAll(".nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false")); renderBody(); scrollTo({ top: 0, behavior: "smooth" }); };
+    const item = (key, label, ico, fn) => h("button", { className: "n-" + key, "data-tab": key, "aria-label": label, "aria-current": state.tab === key ? "page" : "false", onclick: fn }, h("span", { art: ico }), h("em", {}, label));
+    const go = (tab) => () => { state.tab = tab; document.querySelectorAll(".nav button[data-tab]").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false")); renderBody(); scrollTo({ top: 0, behavior: "smooth" }); };
     return h("nav", { className: "nav" },
       item("home", "Beranda", ART.icons.home, go("home")),
-      item("add", "Tambah", ART.icons.plus, () => addForm()),
       item("plan", "Rencana", ART.icons.heart, go("plan")),
-      item("share", "Bagikan", ART.icons.share, share));
+      h("button", { className: "fab", "aria-label": "Tambah tempat", art: ART.icons.plus, onclick: () => addForm() }),
+      item("share", "Bagikan", ART.icons.share, share),
+      item("out", "Keluar", ART.icons.logout, askLogout));
   }
 
   function renderBody() {
@@ -188,7 +185,8 @@
     const list = state.places.filter((p) => (!plan || p.picked) && (!state.region || p.region === state.region) && (!state.cat || p.cat === state.cat) &&
       (!q || [p.name, p.note, p.by, p.region, p.cat].join(" ").toLowerCase().includes(q)));
     const picked = state.places.filter((p) => p.picked).length;
-    document.getElementById("count").textContent = state.places.length ? `${state.places.length} tempat terkumpul, ${picked} masuk rencana` : "Ayo kumpulkan tempat serunya";
+    const stats = document.getElementById("stats");
+    if (stats) stats.replaceChildren(h("span", {}, h("b", {}, String(state.places.length)), " tempat"), h("span", {}, h("b", {}, String(picked)), " rencana"));
     const scrolls = [...body.querySelectorAll(".regions,.chips")].map((e) => e.scrollLeft);
 
     const regions = h("div", { className: "regions" }, REGIONS.map((r) => {
@@ -199,23 +197,29 @@
     const chips = h("div", { className: "chips" }, ["", ...CATS].map((c) =>
       h("button", { className: "chip", "aria-pressed": String(state.cat === c), onclick: () => { state.cat = c; renderBody(); } }, pic(c ? ART.cats[c] : "sparkles.png"), c || "Semua")));
 
-    const cards = h("div", { className: "list" }, list.map((p, i) => {
+    const cards = h("div", { className: "list" });
+    if (state.loading && !state.places.length) {
+      for (let i = 0; i < 3; i++) cards.append(h("div", { className: "card skeleton", "aria-hidden": "true" }, h("span", { className: "thumb" }), h("span", { className: "info" }, h("i", {}), h("i", { className: "short" }))));
+    }
+    list.forEach((p, i) => {
       const card = h("button", { className: "card", onclick: () => detail(p.id) },
         h("span", { className: "thumb " + (ART.tones[p.cat] || "butter") }, pic(ART.cats[p.cat] || "pin.png")),
-        h("span", { className: "info" }, h("h3", {}, p.name),
-          h("span", { className: "tags" }, h("small", { className: "tag " + (ART.tones[p.region] || "butter") }, p.region), h("small", {}, "dari " + p.by))),
+        h("span", { className: "info" },
+          h("small", { className: "kind" }, p.cat),
+          h("h3", {}, p.name),
+          h("span", { className: "tags" }, h("small", { className: "tag " + (ART.tones[p.region] || "butter") }, p.region), h("small", {}, "oleh " + p.by))),
         p.picked && h("span", { className: "fav", title: "Masuk rencana", art: `<svg viewBox="0 0 24 24"><path d="${ART.heartShape}"/></svg>` }));
-      card.style.animationDelay = Math.min(i, 8) * 60 + "ms";
-      return card;
-    }));
-    if (!list.length) {
+      card.style.animationDelay = Math.min(i, 8) * 55 + "ms";
+      cards.append(card);
+    });
+    if (!list.length && !(state.loading && !state.places.length)) {
       const filtered = q || state.region || state.cat;
       cards.append(h("div", { className: "empty" }, pic(plan ? "heart.png" : "map.png"),
         h("p", {}, filtered ? "Belum ada tempat yang cocok dengan pilihan ini." : plan ? "Rencana masih kosong. Buka sebuah tempat lalu pilih Masukkan ke rencana." : "Belum ada rekomendasi. Jadilah yang pertama."),
         !plan && h("button", { className: "btn primary small", onclick: () => addForm() }, "Tambah tempat")));
     }
     body.replaceChildren(h("h2", {}, "Mau ke mana?"), regions, h("h2", {}, "Cari apa?"), chips,
-      h("h2", {}, plan ? "Masuk rencana" : "Rekomendasi"), cards);
+      h("h2", {}, plan ? "Masuk rencana" : "Rekomendasi", list.length ? h("span", { className: "count" }, String(list.length)) : null), cards);
     body.querySelectorAll(".regions,.chips").forEach((e, i) => { e.scrollLeft = scrolls[i] || 0; });
   }
 
@@ -223,7 +227,7 @@
   let lastFocus;
   function openSheet(title, ...content) {
     if (!sheetRoot.firstChild) lastFocus = document.activeElement;
-    const sheet = h("div", { className: "sheet", role: "dialog", "aria-modal": "true", "aria-label": title, tabIndex: -1 },
+    const sheet = h("div", { className: "sheet", role: "dialog", "aria-modal": "true", "aria-label": title, tabIndex: -1 }, h("span", { className: "grab" }),
       h("header", {}, h("h2", {}, title), h("button", { className: "close", type: "button", "aria-label": "Tutup", onclick: () => closeSheet() }, "×")), content);
     sheetRoot.replaceChildren(h("div", { className: "backdrop", onclick: (e) => { if (e.target === e.currentTarget && !sheet.querySelector("form")) closeSheet(); } }, sheet));
     document.body.style.overflow = "hidden";
@@ -268,7 +272,7 @@
         setPlaces(await call("add", { place: { id, name: name.value.trim(), region: pick.region, cat: pick.cat, maps: m, tiktok: t, note: note.value.trim(), by: state.name } }));
         closeSheet(); state.region = ""; state.cat = ""; state.q = ""; state.tab = "home"; home(); hearts(); toast("Tempat tersimpan");
       } catch (e) {
-        if (e.auth) return logout(e.message);
+        if (e.auth) { toast("Kunci aplikasi tidak cocok. Hubungi Rizky."); return; }
         err.textContent = e.message; btn.disabled = false; btn.textContent = "Simpan tempat";
       }
     } },
@@ -317,7 +321,7 @@
   async function change(btn, action, data, done) {
     btn.disabled = true;
     try { setPlaces(await call(action, data)); renderBody(); done(); }
-    catch (e) { if (e.auth) return logout(e.message); toast(e.message); btn.disabled = false; }
+    catch (e) { if (e.auth) { toast("Kunci aplikasi tidak cocok. Hubungi Rizky."); return; } toast(e.message); btn.disabled = false; }
   }
 
   // Video TikTok baru dimuat setelah diketuk, jadi hemat kuota.
@@ -336,15 +340,15 @@
 
   async function share() {
     const url = location.origin + location.pathname;
-    const text = "Bantu kasih rekomendasi tempat buat Rizky Family Trip ya. Kode keluarganya saya kirim terpisah.";
+    const text = "Bantu kasih rekomendasi tempat seru buat Rizky Family Trip ya. Buka link ini, isi nama, langsung bisa tambah.";
     try {
       if (navigator.share) await navigator.share({ title: "Rizky Family Trip", text, url });
       else { await navigator.clipboard.writeText(text + " " + url); toast("Link disalin"); }
     } catch (e) { if (e.name !== "AbortError") toast("Salin alamat web ini dari bilah browser."); }
   }
 
-  if (state.name && state.code) { home(); refresh(false); } else welcome();
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.code && !sheetRoot.firstChild) refresh(false); });
-  setInterval(() => { if (!document.hidden && state.code && !DEMO && !sheetRoot.firstChild && document.activeElement.type !== "search") refresh(false); }, 60000);
+  if (state.name) { state.tab = "home"; home(); refresh(false); } else welcome();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.name && !sheetRoot.firstChild) refresh(false); });
+  setInterval(() => { if (!document.hidden && state.name && !DEMO && !sheetRoot.firstChild && document.activeElement.type !== "search") refresh(false); }, 60000);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
