@@ -1,6 +1,6 @@
 // Naikkan angka versi setiap kali ada file yang diubah.
-const CACHE = "rft-v6";
-const SHELL = ["./", "index.html", "styles.css?v=6", "app.js?v=6", "art.js?v=6","tour.js?v=6", "config.js", "manifest.webmanifest", "nunito-500.woff", "nunito-800.woff", "fredoka-600.woff", "logo.svg", "icon-192.png", "icon-512.png", "maskable-512.png", "bowl.png", "beach.png", "mosque.png", "bags.png", "hotel.png", "pin.png", "gem.png", "park.png", "sparkles.png", "blossom.png", "luggage.png", "car.png", "sun.png", "cloud.png", "heart.png", "map.png", "canoe.png"];
+const CACHE = "rft-v7";
+const SHELL = ["./", "index.html", "styles.css?v=7", "app.js?v=7", "art.js?v=7","tour.js?v=7", "config.js", "manifest.webmanifest", "nunito-500.woff", "nunito-800.woff", "fredoka-600.woff", "logo.svg", "icon-192.png", "icon-512.png", "maskable-512.png", "bowl.png", "beach.png", "mosque.png", "bags.png", "hotel.png", "pin.png", "gem.png", "park.png", "sparkles.png", "blossom.png", "luggage.png", "car.png", "sun.png", "cloud.png", "heart.png", "map.png", "canoe.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

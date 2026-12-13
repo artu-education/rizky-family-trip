@@ -1,7 +1,7 @@
 // Panduan interaktif per tahap. Menyorot bagian yang harus diketuk atau diisi; bisa dilewati kapan saja.
 (() => {
   "use strict";
-  const KEY = "rft.tour";
+  const KEY = "rft.tour2";
   const $ = (s) => document.querySelector(s);
   const FORM = '.sheet[aria-label="Tambah tempat"] form > :nth-child(';
   const done = () => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } };
@@ -9,7 +9,7 @@
   const sheetGone = () => !$(".sheet");
 
   const STEPS = [
-    { title: "Selamat datang!", text: "Yuk, belajar menambah tempat rekomendasi. Cuma satu menit, dan boleh dilewati kapan saja.", next: "Mulai" },
+    { title: "Selamat datang!", text: "Yuk, belajar menambah tempat lalu menyusun rencana per hari. Cuma satu menit, dan boleh dilewati kapan saja.", next: "Mulai" },
     { sel: ".nav .fab", mode: "click", title: "Tambah tempat", text: "Ketuk tombol + yang disorot untuk menambah tempat baru." },
     { sel: FORM + "1)", mode: "cond", cond: () => ($(FORM + "1) input") || {}).value?.trim().length >= 2, back: 1,
       title: "Nama tempat", text: "Tulis nama tempatnya, misalnya Soto Banjar Bang Amat. Lanjut aktif setelah terisi." },
@@ -17,21 +17,29 @@
       title: "Wilayah", text: "Ketuk salah satu wilayah: Banjarmasin, Banjarbaru, Martapura, atau Lainnya." },
     { sel: FORM + "3)", mode: "cond", cond: () => !!$(FORM + "3) .chip[aria-pressed=true]"), back: 1,
       title: "Jenis tempat", text: "Pilih jenisnya: tempat makan, rekreasi, wisata religi, oleh-oleh, atau penginapan." },
-    { sel: FORM + "4)", mode: "next", back: 1, title: "Link Google Maps (boleh dikosongkan)",
-      text: "Buka tempatnya di Google Maps, ketuk Bagikan, Salin link, lalu tempel di sini. Nanti tombol Buka di Google Maps muncul." },
-    { sel: FORM + "5)", mode: "next", back: 1, title: "Link TikTok (boleh dikosongkan)",
+    { sel: FORM + "4)", mode: "next", back: 1, title: "Kisaran biaya (boleh dikosongkan)",
+      text: "Pilih perkiraan biaya per orang. Nanti dijumlah otomatis di rencana dan dibandingkan dengan anggaran." },
+    { sel: FORM + "5)", mode: "next", back: 1, title: "Link Google Maps (boleh dikosongkan)",
+      text: "Buka tempatnya di Google Maps, ketuk Bagikan, Salin link, lalu tempel di sini. Link ini juga yang menentukan posisi titik di peta." },
+    { sel: FORM + "6)", mode: "next", back: 1, title: "Link TikTok (boleh dikosongkan)",
       text: "Punya video TikTok tempat ini? Salin tautannya dan tempel di sini. Videonya bisa diputar langsung di aplikasi." },
-    { sel: FORM + "6)", mode: "next", back: 1, title: "Ceritanya (boleh dikosongkan)",
-      text: "Tulis kenapa tempat ini seru: menu favorit, jam buka, atau kisaran harga." },
-    { sel: FORM + "8)", mode: "cond", cond: sheetGone, auto: true, back: 1, title: "Simpan",
+    { sel: FORM + "7)", mode: "next", back: 1, title: "Ceritanya (boleh dikosongkan)",
+      text: "Tulis kenapa tempat ini seru: menu favorit, jam buka, atau hal lain." },
+    { sel: FORM + "9)", mode: "cond", cond: sheetGone, auto: true, back: 1, title: "Simpan",
       text: "Ketuk Simpan tempat. Ini menyimpan tempat sungguhan, jadi isi dengan tempat yang memang mau direkomendasikan." },
-    { sel: "#body .card:not(.skeleton)", mode: "click", missing: 12, title: "Tempatmu sudah masuk",
+    { sel: "#body .card:not(.skeleton)", mode: "click", missing: 13, title: "Tempatmu sudah masuk",
       text: "Tempat barumu muncul di daftar. Ketuk kartunya untuk melihat rincian." },
-    { sel: ".sheet .actions .btn.primary", mode: "click", missing: 11, title: "Masukkan ke rencana",
-      text: "Ketuk tombol ungu untuk menandai tempat ini masuk rencana liburan." },
-    { sel: ".sheet .close", mode: "click", missing: 12, title: "Tutup rincian", text: "Ketuk tanda X untuk menutup." },
+    { sel: ".sheet .dayrow", mode: "click", missing: 12, title: "Masukkan ke rencana",
+      text: "Ketuk hari untuk tempat ini, misalnya Hari 1. Di sini juga kisaran biayanya bisa diubah." },
+    { sel: ".sheet .close", mode: "click", missing: 13, title: "Tutup rincian", text: "Ketuk tanda X untuk menutup." },
     { sel: ".nav .n-plan", mode: "click", before: () => $(".sheet .close")?.click(), title: "Tab Rencana",
-      text: "Tempat yang kamu tandai berkumpul di tab Rencana. Ketuk untuk melihatnya." },
+      text: "Semua rencana ada di tab Rencana. Ketuk untuk melihatnya." },
+    { sel: ".budget", mode: "next", title: "Anggaran",
+      text: "Ketuk Atur untuk mengisi jumlah hari, jumlah orang, dan anggaran. Perkiraan biaya terhitung otomatis dan ada penanda kalau melebihi." },
+    { sel: ".daytabs", mode: "next", title: "Pilih hari", text: "Geser dan ketuk Hari 1, Hari 2, dan seterusnya untuk melihat jadwal tiap hari." },
+    { sel: ".routemap", mode: "next", title: "Peta jalur", text: "Titik-titik bernomor menunjukkan urutan tempat. Ketuk satu titik untuk melihat namanya." },
+    { sel: ".routebtn", mode: "next", title: "Rute di Google Maps", text: "Ketuk ini untuk membuka rute hari tersebut di Google Maps sungguhan." },
+    { sel: ".stops", mode: "next", title: "Urutan kunjungan", text: "Ubah urutan dengan panah naik dan turun. Peta ikut menyesuaikan." },
     { sel: ".nav .n-share", mode: "next", title: "Bagikan ke keluarga",
       text: "Tombol Bagikan mengirim link aplikasi ini lewat WhatsApp atau aplikasi lain, supaya keluarga ikut menambah tempat." },
     { title: "Selesai!", text: "Kamu sudah siap. Ketuk tombol ? di kanan atas kapan saja untuk membuka panduan ini lagi.", next: "Selesai", last: true }
