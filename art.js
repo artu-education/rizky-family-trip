@@ -12,6 +12,7 @@
       plus: icon('<path d="M12 5v14M5 12h14"/>'),
       share: icon('<circle cx="6" cy="12" r="2.500"/><circle cx="17" cy="6" r="2.500"/><circle cx="17" cy="18" r="2.500"/><path d="M8.300 11l6.400-3.700M8.300 13l6.400 3.700"/>'),
       refresh: icon('<path d="M19 11a7 7 0 1 0-1.500 5.500M19 5v6h-6"/>'),
+      help: icon('<circle cx="12" cy="12" r="9"/><path d="M9.600 9.400a2.400 2.400 0 1 1 3.400 2.200c-.8.400-1 .9-1 1.600M12 17h.01"/>'),
       logout: icon('<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/>'),
       search: icon('<circle cx="11" cy="11" r="6.500"/><path d="M20 20l-4-4"/>'),
       play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>'

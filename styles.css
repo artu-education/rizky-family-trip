@@ -185,3 +185,20 @@ textarea{resize:vertical;min-height:90px}
 .sheet header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .sheet header h2{margin:0}
 .grab{display:block;width:40px;height:4px;border-radius:4px;background:#E3DAF0;margin:-6px auto 14px}
+/* ---- Panduan ---- */
+.tour{position:fixed;inset:0;z-index:60;pointer-events:none}
+.tour-block{position:fixed;background:rgba(48,30,78,.62);pointer-events:auto}
+.tour-ring{position:fixed;display:none;border-radius:20px;box-shadow:0 0 0 3px #fff,0 0 0 7px rgba(200,170,255,.7);animation:ringpulse 1.6s ease-in-out infinite;pointer-events:none}
+@keyframes ringpulse{50%{box-shadow:0 0 0 3px #fff,0 0 0 13px rgba(200,170,255,.15)}}
+.tour-card{position:fixed;left:50%;margin-left:calc(min(344px,100vw - 32px) / -2);width:min(344px,calc(100vw - 32px));padding:16px 18px 14px;border-radius:26px;background:#fff;box-shadow:0 24px 50px -16px rgba(40,20,80,.6);pointer-events:auto;z-index:2;animation:pop .35s cubic-bezier(.2,1.2,.4,1) both}
+.tour-top{display:flex;align-items:center;gap:10px}
+.tour-top small{font-size:11.5px;font-weight:800;color:var(--soft);white-space:nowrap}
+.tour-bar{flex:1;height:5px;border-radius:5px;background:#EEE8F8;overflow:hidden}
+.tour-bar b{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#8C70E0,#EE86AE);transition:width .4s}
+.tour-card h3{margin:10px 0 4px;font-size:17px}
+.tour-card p{font-size:14px;color:#5E5478;line-height:1.5}
+.tour-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.tour-skip{min-height:44px;padding:0 6px;font-weight:800;font-size:13.5px;color:var(--soft)}
+.tour-next{min-height:44px;padding:0 24px;border-radius:999px;font-weight:800;color:#fff;background:linear-gradient(135deg,#8C70E0,#EE86AE);box-shadow:0 12px 20px -12px rgba(140,100,220,.9)}
+.tour-next[disabled]{opacity:.4;box-shadow:none}
+.tour-hint{font-size:12.5px;font-weight:800;color:#7A5BD0}

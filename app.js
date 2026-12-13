@@ -155,6 +155,7 @@
       h("div", { className: "head" },
         pic("logo.svg", "avatar"),
         h("div", { className: "hi" }, h("span", {}, greet), h("strong", {}, state.name)),
+        h("button", { className: "iconbtn", "aria-label": "Buka panduan", art: ART.icons.help, onclick: () => window.Tour && Tour.start() }),
         h("button", { className: "iconbtn", id: "refresh", "aria-label": "Muat ulang daftar", art: ART.icons.refresh, onclick: () => refresh(true) })),
       h("div", { className: "hero-card" },
         h("div", { className: "hero-text" }, h("small", {}, "Rencana liburan"), h("b", {}, "Kalimantan Selatan"),
@@ -164,6 +165,7 @@
       DEMO && h("p", { className: "demo" }, "Mode contoh: data masih tersimpan di HP ini saja."),
       h("div", { id: "body" })), nav());
     renderBody();
+    setTimeout(() => window.Tour && Tour.maybeStart(), 800);
   }
 
   function nav() {
