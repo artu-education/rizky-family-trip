@@ -39,7 +39,7 @@
     { sel: ".daytabs", mode: "next", title: "Pilih hari", text: "Geser dan ketuk Hari 1, Hari 2, dan seterusnya untuk melihat jadwal tiap hari." },
     { sel: ".routemap", mode: "next", title: "Peta jalur", text: "Titik-titik bernomor menunjukkan urutan tempat. Ketuk satu titik untuk melihat namanya." },
     { sel: ".routebtn", mode: "next", title: "Rute di Google Maps", text: "Ketuk ini untuk membuka rute hari tersebut di Google Maps sungguhan." },
-    { sel: ".stops", mode: "next", title: "Urutan kunjungan", text: "Ubah urutan dengan panah naik dan turun. Peta ikut menyesuaikan." },
+    { sel: ".stops", mode: "next", title: "Jam dan urutan kunjungan", text: "Ketuk Atur jam untuk mengisi jam mulai dan selesai. Tempat yang punya jam otomatis terurut menurut jam, dan peta ikut menyesuaikan. Yang belum punya jam bisa digeser dengan panah." },
     { sel: ".nav .n-share", mode: "next", title: "Bagikan ke keluarga",
       text: "Tombol Bagikan mengirim link aplikasi ini lewat WhatsApp atau aplikasi lain, supaya keluarga ikut menambah tempat." },
     { title: "Selesai!", text: "Kamu sudah siap. Ketuk tombol ? di kanan atas kapan saja untuk membuka panduan ini lagi.", next: "Selesai", last: true }

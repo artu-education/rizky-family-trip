@@ -90,20 +90,48 @@
     if (action === "plan") list = list.map((p) => (p.id === data.id ? { ...p, hari: data.day, picked: data.day > 0, urut: Date.now() % 1e9 } : p));
     if (action === "order") list = list.map((p) => (data.ids.includes(p.id) ? { ...p, urut: data.ids.indexOf(p.id) + 1 } : p));
     if (action === "cost") list = list.map((p) => (p.id === data.id ? { ...p, biaya: data.cost } : p));
+    if (action === "time") list = list.map((p) => (p.id === data.id ? { ...p, mulai: data.start, selesai: data.end } : p));
     if (action === "trip") { state.trip = data.trip; store.set("trip", data.trip); }
     if (action === "delete") list = list.filter((p) => p.id !== data.id);
     store.set("demo", list);
     return Promise.resolve(list);
   }
+  // Simpan instan: tampilan langsung berubah, pengiriman ke Sheet berjalan berurutan di belakang layar.
+  let pending = 0, chain = Promise.resolve(), failed = false;
+  const savingEl = h("div", { className: "saving", role: "status" }, "Menyimpan...");
+  document.body.append(savingEl);
+  function mutate(apply, action, data) {
+    apply(); setPlaces(state.places); renderBody();
+    pending++; savingEl.classList.add("show");
+    chain = chain.then(() => call(action, data)).then((list) => {
+      pending--;
+      if (!pending) { setPlaces(list); renderBody(); if (failed) { failed = false; refresh(false); } }
+    }).catch((e) => {
+      pending--; failed = true;
+      toast(e.auth ? "Kunci aplikasi tidak cocok. Hubungi Rizky." : e.message || "Belum tersimpan. Coba lagi.");
+      if (!pending) { failed = false; refresh(false); }
+    }).finally(() => { if (!pending) savingEl.classList.remove("show"); });
+    return chain;
+  }
+  const located = new Set();
+  let locChain = Promise.resolve();
+  function locateMissing() { // titik peta dicari di belakang layar, satu per satu
+    if (DEMO) return;
+    state.places.filter((p) => p.hari > 0 && p.maps && p.lat == null && !located.has(p.id)).forEach((p) => {
+      located.add(p.id);
+      locChain = locChain.then(() => call("locate", { id: p.id })).then((l) => { if (!pending) { setPlaces(l); renderBody(); } }).catch(() => {});
+    });
+  }
   function setPlaces(list) { state.places = Array.isArray(list) ? list : []; store.set("cache", state.places); }
 
   async function refresh(loud) {
+    if (pending) return;
     const btn = document.getElementById("refresh");
     if (btn) btn.classList.add("spin");
     try {
       state.loading = true;
       const list = await call("list");
-      if (!state.name) return;
+      if (!state.name || pending) return;
       setPlaces(list);
       renderBody();
       if (loud) toast("Daftar sudah terbaru");
@@ -244,7 +272,11 @@
   /* ---------- Rencana per hari ---------- */
   const rp = (n) => n >= 1e6 ? "Rp " + (n / 1e6).toFixed(1).replace(".", ",").replace(/,0$/, "") + " jt" : n === 0 ? "Rp 0" : "Rp " + Math.round(n / 1000) + " rb";
   const daysCount = () => Math.max(state.trip.hari, ...state.places.map((p) => p.hari || 0));
-  const dayStops = (d) => state.places.filter((p) => p.hari === d).sort((a, b) => (a.urut || 0) - (b.urut || 0));
+  // Tempat yang punya jam diurutkan menurut jam mulai, lalu yang belum punya jam menurut urutan manual.
+  const dayStops = (d) => state.places.filter((p) => p.hari === d).sort((a, b) =>
+    (a.mulai ? 0 : 1) - (b.mulai ? 0 : 1) || (a.mulai && b.mulai && a.mulai !== b.mulai ? (a.mulai < b.mulai ? -1 : 1) : 0) || (a.urut || 0) - (b.urut || 0));
+  const dot = (t) => String(t).replace(":", ".");
+  const clock = (p) => !p.mulai ? "" : dot(p.mulai) + (p.selesai ? " - " + dot(p.selesai) : "");
   function sumCost(list) {
     const o = state.trip.orang || 1;
     return list.reduce((t, p) => { const c = COST[p.biaya || 0]; t.lo += c.lo * o; t.hi += c.hi * o; if (!p.biaya) t.unknown++; return t; }, { lo: 0, hi: 0, unknown: 0 });
@@ -298,7 +330,7 @@ ${xy.length > 1 ? `<g mask="url(#rv)"><path d="${d}" class="route" fill="none" s
     const select = (i) => {
       wrap.querySelectorAll(".pin").forEach((g) => g.classList.toggle("on", Number(g.dataset.i) === i));
       const p = stops[i]; const c = COST[p.biaya || 0];
-      label.replaceChildren(h("b", {}, String(i + 1)), h("span", {}, p.name), p.biaya > 0 && h("small", {}, c.l));
+      label.replaceChildren(h("b", {}, String(i + 1)), h("span", {}, p.name), p.mulai ? h("small", {}, clock(p)) : p.biaya > 0 ? h("small", {}, c.l) : null);
     };
     wrap.querySelectorAll(".pin").forEach((g) => {
       const i = Number(g.dataset.i);
@@ -312,11 +344,9 @@ ${xy.length > 1 ? `<g mask="url(#rv)"><path d="${d}" class="route" fill="none" s
 
   function moveStop(day, idx, dir) {
     const stops = dayStops(day), j = idx + dir;
-    if (j < 0 || j >= stops.length) return;
+    if (j < 0 || j >= stops.length || stops[idx].mulai || stops[j].mulai) return;
     [stops[idx], stops[j]] = [stops[j], stops[idx]];
-    stops.forEach((p, i) => { p.urut = i + 1; });
-    setPlaces(state.places); renderBody();
-    call("order", { ids: stops.map((p) => p.id) }).then((l) => { setPlaces(l); renderBody(); }).catch((e) => { toast(e.message); refresh(false); });
+    mutate(() => { stops.forEach((p, i) => { p.urut = i + 1; }); }, "order", { ids: stops.map((p) => p.id) });
   }
 
   function planView(body) {
@@ -350,20 +380,51 @@ ${xy.length > 1 ? `<g mask="url(#rv)"><path d="${d}" class="route" fill="none" s
     } else {
       const c = sumCost(stops), pts = stops.map(pos), exact = pts.every((x) => x.exact);
       let dist = 0; for (let i = 1; i < pts.length; i++) dist += km(pts[i - 1], pts[i]);
+      const timed = stops.filter((x) => x.mulai);
+      const span = timed.length ? dot(timed[0].mulai) + " - " + dot(timed.map((x) => x.selesai || x.mulai).sort().pop()) : "";
       parts.push(routeMap(stops));
       if (!exact) parts.push(h("p", { className: "mapnote" }, "Titik tanpa link Google Maps ditaruh di perkiraan wilayahnya."));
       parts.push(h("a", { className: "btn sky wide routebtn", href: routeUrl(stops), target: "_blank", rel: "noopener noreferrer" }, stops.length > 1 ? "Buka rute di Google Maps" : "Buka di Google Maps"));
-      parts.push(h("p", { className: "daysum" }, `${stops.length} tempat`, exact && stops.length > 1 ? ` · sekitar ${Math.max(1, Math.round(dist))} km garis lurus` : "", c.hi ? ` · ${rp(c.lo)} sampai ${rp(c.hi)}` : ""));
-      parts.push(h("ol", { className: "stops" }, stops.map((p, i) => h("li", { className: "stop" },
-        h("b", { className: "no" }, String(i + 1)),
-        h("button", { className: "s-main", onclick: () => detail(p.id) }, h("strong", {}, p.name), h("small", {}, p.region + (p.biaya ? " · " + COST[p.biaya].l : ""))),
-        h("span", { className: "mv" },
-          h("button", { "aria-label": "Naikkan " + p.name, disabled: i === 0, onclick: () => moveStop(state.day, i, -1), art: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>' }),
-          h("button", { "aria-label": "Turunkan " + p.name, disabled: i === stops.length - 1, onclick: () => moveStop(state.day, i, 1), art: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' }))))));
+      parts.push(h("p", { className: "daysum" }, `${stops.length} tempat`, exact && stops.length > 1 ? ` · sekitar ${Math.max(1, Math.round(dist))} km garis lurus` : "", c.hi ? ` · ${rp(c.lo)} sampai ${rp(c.hi)}` : "", span ? ` · jam ${span}` : ""));
+      parts.push(h("ol", { className: "stops" }, stops.map((p, i) => {
+        const prev = stops[i - 1], clash = !!(prev && prev.selesai && p.mulai && p.mulai < prev.selesai);
+        const arrow = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+        return h("li", { className: "stop" },
+          h("b", { className: "no" }, String(i + 1)),
+          h("div", { className: "s-body" },
+            h("button", { className: "s-main", onclick: () => detail(p.id) }, h("strong", {}, p.name), h("small", {}, p.region + (p.biaya ? " \u00b7 " + COST[p.biaya].l : ""))),
+            h("button", { className: "timechip" + (p.mulai ? " set" : "") + (clash ? " clash" : ""), "aria-label": (p.mulai ? "Ubah jam " : "Atur jam ") + p.name, onclick: () => timeSheet(p) },
+              p.mulai ? clock(p) + (clash ? " (bentrok)" : "") : "Atur jam")),
+          h("span", { className: "mv" },
+            h("button", { "aria-label": "Naikkan " + p.name, disabled: i === 0 || !!p.mulai || !!prev.mulai, onclick: () => moveStop(state.day, i, -1), art: arrow("M6 15l6-6 6 6") }),
+            h("button", { "aria-label": "Turunkan " + p.name, disabled: i === stops.length - 1 || !!p.mulai, onclick: () => moveStop(state.day, i, 1), art: arrow("M6 9l6 6 6-6") })));
+      })));
     }
     const sc = body.querySelector(".daytabs");
     body.replaceChildren(h("h2", {}, "Rencana perjalanan"), ...parts);
+    locateMissing();
     const nt = body.querySelector(".daytabs"); if (nt && sc) nt.scrollLeft = sc.scrollLeft;
+  }
+
+  function timeSheet(p) {
+    const from = h("input", { type: "time", value: p.mulai || "", "aria-label": "Jam mulai" });
+    const to = h("input", { type: "time", value: p.selesai || "", "aria-label": "Jam selesai" });
+    const err = h("p", { className: "err", role: "alert" });
+    const save = (a, b) => {
+      mutate(() => { p.mulai = a; p.selesai = b; }, "time", { id: p.id, start: a, end: b });
+      closeSheet(); toast(a ? "Jam tersimpan" : "Jam dihapus");
+    };
+    openSheet("Jam kunjungan", h("form", { className: "form", novalidate: "", onsubmit: (e) => {
+      e.preventDefault(); err.textContent = "";
+      if (!from.value && !to.value) { err.textContent = "Isi jam mulai dulu."; return; }
+      if (!from.value) { err.textContent = "Jam mulai belum diisi."; return; }
+      if (to.value && to.value < from.value) { err.textContent = "Jam selesai harus setelah jam mulai."; return; }
+      save(from.value, to.value);
+    } },
+      h("p", { className: "lead" }, p.name + ". Urutan di hari ini otomatis mengikuti jam mulai."),
+      h("label", {}, "Mulai jam", from), h("label", {}, "Selesai jam", h("span", { className: "hint" }, "Boleh dikosongkan"), to), err,
+      h("button", { className: "btn primary wide", type: "submit" }, "Simpan jam"),
+      p.mulai && h("button", { className: "btn wide", type: "button", onclick: () => save("", "") }, "Hapus jam")));
   }
 
   function tripSheet() {
@@ -377,9 +438,8 @@ ${xy.length > 1 ? `<g mask="url(#rv)"><path d="${d}" class="route" fill="none" s
       const d = parseInt(days.value, 10), o = parseInt(people.value, 10), m = parseInt(money.value.replace(/\D/g, "") || "0", 10);
       if (!(d >= 1 && d <= 7)) { err.textContent = "Jumlah hari antara 1 sampai 7."; return; }
       if (!(o >= 1 && o <= 50)) { err.textContent = "Jumlah orang antara 1 sampai 50."; return; }
-      btn.disabled = true; btn.textContent = "Menyimpan...";
-      try { setPlaces(await call("trip", { trip: { hari: d, orang: o, anggaran: m } })); closeSheet(); renderBody(); toast("Tersimpan"); }
-      catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = "Simpan"; }
+      const trip = { hari: d, orang: o, anggaran: m };
+      mutate(() => { state.trip = trip; store.set("trip", trip); }, "trip", { trip }); closeSheet(); toast("Tersimpan");
     } },
       h("label", {}, "Berapa hari", days), h("label", {}, "Berapa orang", people),
       h("label", {}, "Anggaran total (Rp)", h("span", { className: "hint" }, "Boleh dikosongkan"), money), err, btn));
@@ -474,16 +534,20 @@ ${xy.length > 1 ? `<g mask="url(#rv)"><path d="${d}" class="route" fill="none" s
       p.note && h("p", { className: "note" }, p.note),
       h("div", { className: "group costrow" }, "Kisaran biaya per orang", h("div", { className: "picks" },
         COST.map((c, i) => i > 0 && h("button", { type: "button", className: "chip small", "aria-pressed": String(p.biaya === i),
-          onclick: (e) => change(e.currentTarget, "cost", { id: p.id, cost: p.biaya === i ? 0 : i }, () => detail(p.id)) }, c.l)))),
+          onclick: () => { const v = p.biaya === i ? 0 : i; mutate(() => { p.biaya = v; }, "cost", { id: p.id, cost: v }); detail(p.id); } }, c.l)))),
       tt && tiktokBox(tt),
       h("div", { className: "group dayrow" }, "Masukkan ke rencana", h("div", { className: "picks" },
         Array.from({ length: Math.max(state.trip.hari, p.hari || 0) }, (_, i) => i + 1).map((d) =>
           h("button", { type: "button", className: "chip small", "aria-pressed": String(p.hari === d),
-            onclick: (e) => change(e.currentTarget, "plan", { id: p.id, day: d }, () => { state.day = d; detail(p.id); if (p.hari !== d) { hearts(); toast("Masuk Hari " + d); } }) }, "Hari " + d)))),
+            onclick: () => {
+              const was = p.hari;
+              mutate(() => { p.hari = d; p.picked = true; if (was !== d) p.urut = Math.floor(Date.now() / 1000); }, "plan", { id: p.id, day: d });
+              state.day = d; detail(p.id); if (was !== d) { hearts(); toast("Masuk Hari " + d); } locateMissing();
+            } }, "Hari " + d)))),
       h("div", { className: "actions" },
         link(maps || search, "btn sky wide", maps ? "Buka di Google Maps" : "Cari di Google Maps"),
         tt && link(tt, "btn wide", "Buka di TikTok"),
-        p.hari > 0 && h("button", { className: "btn wide", onclick: (e) => change(e.currentTarget, "plan", { id: p.id, day: 0 }, () => { detail(p.id); toast("Keluar dari rencana"); }) }, "Keluarkan dari rencana")),
+        p.hari > 0 && h("button", { className: "btn wide", onclick: () => { mutate(() => { p.hari = 0; p.picked = false; p.mulai = ""; p.selesai = ""; }, "plan", { id: p.id, day: 0 }); detail(p.id); toast("Keluar dari rencana"); } }, "Keluarkan dari rencana")),
       h("button", { className: "danger", onclick: (e) => {
         const b = e.currentTarget;
         if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Ketuk sekali lagi untuk menghapus"; return; }
